@@ -24,6 +24,8 @@
     <true/>
     <key>NSCameraUsageDescription</key>
     <string>FaceGate uses the camera for face unlock — your primary authentication method. Face data stays 100% on your device and is never transmitted.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>FaceGate can optionally record audio when a locked app is accessed. This helps you review failed unlock attempts. No audio is transmitted or stored externally.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Dweep Desai. MIT License.</string>
     <key>NSPrincipalClass</key>

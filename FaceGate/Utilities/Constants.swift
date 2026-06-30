@@ -168,6 +168,22 @@ enum FGConstants {
     /// App display name.
     static let appName = "FaceGate"
 
+    // MARK: - Attempt Recording
+
+    /// Key: whether recording unlock attempts is enabled.
+    static let recordUnlockAttemptsEnabledKey = "recordUnlockAttemptsEnabled"
+
+    /// Key: custom directory URL bookmark data for saving attempt recordings.
+    static let unlockAttemptStorageDirectoryKey = "unlockAttemptStorageDirectory"
+
+    /// Maximum number of failed attempt recordings to retain.
+    static let unlockAttemptMaxRetainedCount = 20
+
+    /// Default directory for saving failed unlock attempt recordings.
+    static var defaultAttemptStorageDirectory: URL {
+        appSupportDirectory.appendingPathComponent("attempts")
+    }
+
     // MARK: - Sparkle
 
     /// URL for the Sparkle appcast feed.

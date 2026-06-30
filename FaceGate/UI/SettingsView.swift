@@ -266,6 +266,11 @@ private struct AuthSettingsView: View {
     @State private var isAddingFace = false
     @State private var faceNames: [UUID: String] = [:]
 
+    @ObservedObject private var attemptRecorder = AttemptRecorder.shared
+    @State private var recordingEnabled = UserDefaults.standard.bool(forKey: FGConstants.recordUnlockAttemptsEnabledKey)
+    @State private var attemptStoragePath: String = AttemptRecorder.shared.resolveOutputDirectory().path
+    @State private var showClearConfirmation = false
+
     var body: some View {
         Form {
             // MARK: Face Unlock Section
@@ -514,6 +519,95 @@ private struct AuthSettingsView: View {
             } header: {
                 Text("Security Notice")
             }
+
+            // MARK: Attempt Recording Section
+            Section {
+                Toggle(isOn: $recordingEnabled) {
+                    HStack {
+                        Image(systemName: "record.circle")
+                            .font(.system(size: 18))
+                            .foregroundColor(.red)
+                        VStack(alignment: .leading) {
+                            Text("Record Unlock Attempts")
+                                .font(.system(size: 13, weight: .medium))
+                            Text("Saves a video when authentication fails. Deleted on success.")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .onChangeCompat(of: recordingEnabled) { newValue in
+                    UserDefaults.standard.set(newValue, forKey: FGConstants.recordUnlockAttemptsEnabledKey)
+                    if newValue {
+                        AttemptRecorder.shared.requestMicrophonePermission()
+                    }
+                }
+
+                if recordingEnabled {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 6) {
+                            Image(systemName: microphoneStatusIcon)
+                                .foregroundColor(microphoneStatusColor)
+                                .font(.system(size: 13))
+                            Text(microphoneStatusLabel)
+                                .font(.system(size: 12))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            if attemptRecorder.microphoneAuthorizationStatus == .denied {
+                                Button("Open Settings") {
+                                    AttemptRecorder.openMicrophoneSettings()
+                                }
+                                .controlSize(.small)
+                            } else if attemptRecorder.microphoneAuthorizationStatus == .notDetermined {
+                                Button("Allow") {
+                                    AttemptRecorder.shared.requestMicrophonePermission()
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+
+                        Divider()
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Save Location")
+                                    .font(.system(size: 12, weight: .medium))
+                                Text(attemptStoragePath)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            Spacer()
+                            Button("Choose…") {
+                                chooseStorageDirectory()
+                            }
+                            .controlSize(.small)
+                        }
+
+                        Button(role: .destructive) {
+                            showClearConfirmation = true
+                        } label: {
+                            Label("Clear All Recordings", systemImage: "trash")
+                                .font(.system(size: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundColor(.red.opacity(0.85))
+                        .confirmationDialog(
+                            "Delete all saved attempt recordings?",
+                            isPresented: $showClearConfirmation,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Delete All", role: .destructive) {
+                                AttemptRecorder.shared.clearSavedAttempts()
+                            }
+                        }
+                    }
+                    .padding(.leading, 28)
+                }
+            } header: {
+                Text("Attempt Recording")
+            }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -590,6 +684,46 @@ private struct AuthSettingsView: View {
         confirmPassword = ""
         passwordError = nil
         passwordSuccess = false
+    }
+
+    private var microphoneStatusIcon: String {
+        switch attemptRecorder.microphoneAuthorizationStatus {
+        case .authorized: return "mic.fill"
+        case .denied, .restricted: return "mic.slash.fill"
+        default: return "mic"
+        }
+    }
+
+    private var microphoneStatusColor: Color {
+        switch attemptRecorder.microphoneAuthorizationStatus {
+        case .authorized: return .green
+        case .denied, .restricted: return .red
+        default: return .secondary
+        }
+    }
+
+    private var microphoneStatusLabel: String {
+        switch attemptRecorder.microphoneAuthorizationStatus {
+        case .authorized: return "Microphone access granted"
+        case .denied: return "Microphone access denied — video only"
+        case .restricted: return "Microphone restricted — video only"
+        default: return "Microphone access not requested"
+        }
+    }
+
+    private func chooseStorageDirectory() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Select"
+        panel.message = "Choose a folder to save failed unlock recordings"
+        if panel.runModal() == .OK, let url = panel.url {
+            if let bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+                UserDefaults.standard.set(bookmark, forKey: FGConstants.unlockAttemptStorageDirectoryKey)
+            }
+            attemptStoragePath = url.path
+        }
     }
 
     private func refreshEnrolledFaces() {
